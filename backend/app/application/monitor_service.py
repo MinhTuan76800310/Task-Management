@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from threading import Lock
 
 from app.domain.entities import RiskFlag
 from app.domain.enums import TaskStatus
@@ -14,6 +15,12 @@ class MonitorService:
         self._repository = repository
         self._notifier = notifier
         self._settings = settings
+        self._recent: dict[str, float] = {}
+        self._lock = Lock()
+        # Re-notify at most once per hour per distinct message, regardless of
+        # how often the monitor scan itself runs — otherwise a persistent
+        # risk (e.g. a stale task) re-fires every scan tick forever.
+        self._dedup_seconds = 3600
 
     def scan_risks(self) -> list[RiskFlag]:
         now = datetime.now(timezone.utc)
@@ -37,6 +44,15 @@ class MonitorService:
                     kind="overdue", severity="high", task_id=task.id,
                     message=f"Task '{task.title}' is past its due date.",
                 ))
-        for risk in risks:
-            self._notifier.send(risk.message)
+        self._emit_unique(risks, now)
         return risks
+
+    def _emit_unique(self, risks: list[RiskFlag], now: datetime) -> None:
+        cutoff = now.timestamp() - self._dedup_seconds
+        with self._lock:
+            self._recent = {k: v for k, v in self._recent.items() if v >= cutoff}
+            for risk in risks:
+                if risk.message in self._recent:
+                    continue
+                self._recent[risk.message] = now.timestamp()
+                self._notifier.send(risk.message)

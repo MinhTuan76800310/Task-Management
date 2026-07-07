@@ -97,3 +97,7 @@ def test_run_agent_emits_estimate_outlier_risk_flag(fake_stack) -> None:
     result = service.run_agent("Some huge task")
 
     assert any(rf.kind == "estimate_outlier" for rf in result.risk_flags)
+    notifier.send.assert_called_once()
+    sent_message = notifier.send.call_args[0][0]
+    assert "estimate_outlier" not in sent_message  # message is human text, not the kind
+    assert "40.0" in sent_message or "40" in sent_message

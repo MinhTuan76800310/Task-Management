@@ -9,8 +9,6 @@ _ESTIMATE_RE = re.compile(r"ESTIMATE_HOURS:\s*([\d.]+)")
 _CONFIDENCE_RE = re.compile(r"CONFIDENCE:\s*([\d.]+)")
 _REASONING_RE = re.compile(r"REASONING:\s*(.+)", re.DOTALL)
 
-CONFIDENCE_THRESHOLD_FOR_WEB_SEARCH = 0.6
-
 
 @dataclass(frozen=True)
 class EstimateResult:

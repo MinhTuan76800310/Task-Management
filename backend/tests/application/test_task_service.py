@@ -3,6 +3,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from unittest.mock import MagicMock
 
+import pytest
+
 from app.application.task_service import TaskService
 from app.domain.entities import Task
 from app.domain.enums import Priority, TaskStatus
@@ -46,3 +48,17 @@ def test_add_actual_hours_persists_value() -> None:
     repo.upsert.assert_called_once()
     persisted = repo.upsert.call_args[0][0]
     assert persisted.actual_hours == 3.0
+
+
+def test_update_status_logs_warning_and_skips_upsert_when_task_missing() -> None:
+    repo = MagicMock()
+    repo.get.return_value = None
+    tracker = MagicMock()
+    notifier = MagicMock()
+    service = TaskService(repository=repo, tracker=tracker, notifier=notifier)
+
+    service.update_status("missing", TaskStatus.DONE)
+
+    tracker.update_status.assert_called_once()
+    repo.upsert.assert_not_called()
+    notifier.send.assert_not_called()

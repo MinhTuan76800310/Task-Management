@@ -37,7 +37,7 @@ class Container:
 def build_container(settings: Settings, *, project_node_id: str = "") -> Container:
     repository = LocalTaskRepository(settings.db_path)
     tracker = GitHubTaskTracker(settings, project_node_id=project_node_id)
-    notifier = ZaloNotifier(settings)
+    notifier = ZaloNotifier(settings, default_user_id=settings.zalo_default_user_id)
     llm = OpenAICompatibleLanguageModel(settings)
     experience_store = NullExperienceStore()
     web_search = TavilyWebSearch(api_key="dummy")

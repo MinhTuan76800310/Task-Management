@@ -19,6 +19,7 @@ class Settings:
     monitor_interval_minutes: int = 5
     daily_digest_hour: int = 9
     enable_scheduler: bool = True
+    zalo_default_user_id: str = ""
     gh_project_node_id: str = ""
 
     @staticmethod
@@ -45,4 +46,5 @@ class Settings:
             daily_digest_hour=int(os.environ.get("DAILY_DIGEST_HOUR", "9")),
             enable_scheduler=os.environ.get("ENABLE_SCHEDULER", "true").lower() in ("1", "true", "yes"),
             gh_project_node_id=os.environ.get("GH_PROJECT_NODE_ID", ""),
+            zalo_default_user_id=os.environ.get("ZALO_DEFAULT_USER_ID", ""),
         )
