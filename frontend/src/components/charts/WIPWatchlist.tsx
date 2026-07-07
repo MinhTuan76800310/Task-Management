@@ -1,4 +1,4 @@
-interface RiskFlag {
+export export interface RiskFlag {
   task_id?: string | null;
   kind: 'stale' | 'overdue' | 'wip_exceeded' | 'estimate_outlier';
   severity: 'low' | 'medium' | 'high';
