@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+from typing import Any
+
+import httpx
+
+from app.domain.entities import Task
+from app.settings import Settings
+
+GITHUB_GRAPHQL_URL = "https://api.github.com/graphql"
+
+
+class GitHubTaskTracker:
+    def __init__(self, settings: Settings, project_node_id: str = "") -> None:
+        self._settings = settings
+        self._project_node_id = project_node_id
+        self._client = httpx.Client(
+            base_url=GITHUB_GRAPHQL_URL,
+            headers={
+                "Authorization": f"Bearer {settings.gh_token}",
+                "Content-Type": "application/json",
+            },
+            timeout=30.0,
+        )
+
+    def _repo_id(self) -> str:
+        return f"{self._settings.gh_repo_owner}/{self._settings.gh_repo_name}"
+
+    def create(self, task: Task) -> Task:
+        query = """
+        mutation CreateIssue($repoId: ID!, $title: String!, $body: String!) {
+          createIssue(input: {repositoryId: $repoId, title: $title, body: $body}) {
+            issue { id number }
+          }
+        }
+        """
+        variables = {
+            "repoId": self._repo_id(),
+            "title": task.title,
+            "body": task.description or "Created by Task Management Agent.",
+        }
+        response = self._client.post("", json={"query": query, "variables": variables})
+        response.raise_for_status()
+        payload: dict[str, Any] = response.json()
+        node_id = payload["data"]["createIssue"]["issue"]["id"]
+        return task.model_copy(update={"id": node_id})
+
+    def update_status(self, task_id: str, status: str) -> None:
+        query = """
+        mutation UpdateStatus($projectId: ID!, $itemId: ID!, $value: String!) {
+          update: updateProjectV2ItemFieldValue(
+            input: {projectId: $projectId, itemId: $itemId, fieldValue: {text: $value}}
+          ) {
+            projectItem { id }
+          }
+        }
+        """
+        variables = {
+            "projectId": self._project_node_id or "",
+            "itemId": task_id,
+            "value": status,
+        }
+        response = self._client.post("", json={"query": query, "variables": variables})
+        response.raise_for_status()
+
+
+def bootstrap_project(settings: Settings) -> str:
+    client = httpx.Client(
+        base_url=GITHUB_GRAPHQL_URL,
+        headers={
+            "Authorization": f"Bearer {settings.gh_token}",
+            "Content-Type": "application/json",
+        },
+        timeout=30.0,
+    )
+    query = """
+    query GetProject($owner: String!, $number: Int!) {
+      repository(owner: $owner, number: $number) {
+        projectsV2(first: 1) { nodes { id title } }
+      }
+    }
+    """
+    variables = {"owner": settings.gh_repo_owner, "number": 1}
+    response = client.post("", json={"query": query, "variables": variables})
+    response.raise_for_status()
+    data = response.json()
+    nodes = data["data"]["repository"]["projectsV2"]["nodes"]
+    if not nodes:
+        raise RuntimeError("No GitHub Project v2 found on repository. Create one on the web first.")
+    return nodes[0]["id"]
