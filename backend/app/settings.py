@@ -18,6 +18,8 @@ class Settings:
     stale_days: int = 7
     monitor_interval_minutes: int = 5
     daily_digest_hour: int = 9
+    enable_scheduler: bool = True
+    gh_project_node_id: str = ""
 
     @staticmethod
     def _require(name: str) -> str:
@@ -41,4 +43,6 @@ class Settings:
             stale_days=int(os.environ.get("STALE_DAYS", "7")),
             monitor_interval_minutes=int(os.environ.get("MONITOR_INTERVAL_MINUTES", "5")),
             daily_digest_hour=int(os.environ.get("DAILY_DIGEST_HOUR", "9")),
+            enable_scheduler=os.environ.get("ENABLE_SCHEDULER", "true").lower() in ("1", "true", "yes"),
+            gh_project_node_id=os.environ.get("GH_PROJECT_NODE_ID", ""),
         )

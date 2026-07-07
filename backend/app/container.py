@@ -34,9 +34,9 @@ class Container:
     digest_service: DigestService
 
 
-def build_container(settings: Settings) -> Container:
+def build_container(settings: Settings, *, project_node_id: str = "") -> Container:
     repository = LocalTaskRepository(settings.db_path)
-    tracker = GitHubTaskTracker(settings)
+    tracker = GitHubTaskTracker(settings, project_node_id=project_node_id)
     notifier = ZaloNotifier(settings)
     llm = OpenAICompatibleLanguageModel(settings)
     experience_store = NullExperienceStore()

@@ -26,6 +26,14 @@ class GitHubTaskTracker:
     def _repo_id(self) -> str:
         return f"{self._settings.gh_repo_owner}/{self._settings.gh_repo_name}"
 
+    def _post_graphql(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
+        response = self._client.post("", json={"query": query, "variables": variables})
+        response.raise_for_status()
+        payload: dict[str, Any] = response.json()
+        if payload.get("errors"):
+            raise RuntimeError(f"GitHub GraphQL error: {payload['errors']}")
+        return payload
+
     def create(self, task: Task) -> Task:
         query = """
         mutation CreateIssue($repoId: ID!, $title: String!, $body: String!) {
@@ -39,17 +47,20 @@ class GitHubTaskTracker:
             "title": task.title,
             "body": task.description or "Created by Task Management Agent.",
         }
-        response = self._client.post("", json={"query": query, "variables": variables})
-        response.raise_for_status()
-        payload: dict[str, Any] = response.json()
+        payload = self._post_graphql(query, variables)
         node_id = payload["data"]["createIssue"]["issue"]["id"]
-        return task.model_copy(update={"id": node_id})
+        return task.model_copy(update={"id": node_id, "github_node_id": node_id})
 
     def update_status(self, task_id: str, status: str) -> None:
         query = """
-        mutation UpdateStatus($projectId: ID!, $itemId: ID!, $value: String!) {
-          update: updateProjectV2ItemFieldValue(
-            input: {projectId: $projectId, itemId: $itemId, fieldValue: {text: $value}}
+        mutation UpdateStatus($projectId: ID!, $itemId: ID!, $name: String!) {
+          updateProjectV2ItemFieldValue(
+            input: {
+              projectId: $projectId
+              itemId: $itemId
+              fieldId: null
+              value: { singleSelectOptionName: $name }
+            }
           ) {
             projectItem { id }
           }
@@ -58,10 +69,9 @@ class GitHubTaskTracker:
         variables = {
             "projectId": self._project_node_id or "",
             "itemId": task_id,
-            "value": status,
+            "name": status,
         }
-        response = self._client.post("", json={"query": query, "variables": variables})
-        response.raise_for_status()
+        self._post_graphql(query, variables)
 
 
 def bootstrap_project(settings: Settings) -> str:
@@ -83,8 +93,10 @@ def bootstrap_project(settings: Settings) -> str:
     variables = {"owner": settings.gh_repo_owner, "number": 1}
     response = client.post("", json={"query": query, "variables": variables})
     response.raise_for_status()
-    data = response.json()
-    nodes = data["data"]["repository"]["projectsV2"]["nodes"]
+    payload: dict[str, Any] = response.json()
+    if payload.get("errors"):
+        raise RuntimeError(f"GitHub GraphQL error: {payload['errors']}")
+    nodes = payload["data"]["repository"]["projectsV2"]["nodes"]
     if not nodes:
         raise RuntimeError("No GitHub Project v2 found on repository. Create one on the web first.")
     return nodes[0]["id"]
