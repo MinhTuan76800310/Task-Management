@@ -14,8 +14,8 @@ class GitHubTaskTracker:
     def __init__(self, settings: Settings, project_node_id: str = "") -> None:
         self._settings = settings
         self._project_node_id = project_node_id
+        self._repository_id: str | None = None
         self._client = httpx.Client(
-            base_url=GITHUB_GRAPHQL_URL,
             headers={
                 "Authorization": f"Bearer {settings.gh_token}",
                 "Content-Type": "application/json",
@@ -24,10 +24,27 @@ class GitHubTaskTracker:
         )
 
     def _repo_id(self) -> str:
-        return f"{self._settings.gh_repo_owner}/{self._settings.gh_repo_name}"
+        if self._repository_id is None:
+            self._repository_id = self._fetch_repository_id()
+        return self._repository_id
+
+    def _fetch_repository_id(self) -> str:
+        query = """
+        query GetRepoId($owner: String!, $name: String!) {
+          repository(owner: $owner, name: $name) { id }
+        }
+        """
+        variables = {"owner": self._settings.gh_repo_owner, "name": self._settings.gh_repo_name}
+        payload = self._post_graphql(query, variables)
+        repo = (payload.get("data") or {}).get("repository")
+        if not repo or not repo.get("id"):
+            raise RuntimeError(
+                f"GitHub repository not found: {self._settings.gh_repo_owner}/{self._settings.gh_repo_name}"
+            )
+        return repo["id"]
 
     def _post_graphql(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
-        response = self._client.post("", json={"query": query, "variables": variables})
+        response = self._client.post(GITHUB_GRAPHQL_URL, json={"query": query, "variables": variables})
         response.raise_for_status()
         payload: dict[str, Any] = response.json()
         if payload.get("errors"):
@@ -76,7 +93,6 @@ class GitHubTaskTracker:
 
 def bootstrap_project(settings: Settings) -> str:
     client = httpx.Client(
-        base_url=GITHUB_GRAPHQL_URL,
         headers={
             "Authorization": f"Bearer {settings.gh_token}",
             "Content-Type": "application/json",
@@ -91,7 +107,7 @@ def bootstrap_project(settings: Settings) -> str:
     }
     """
     variables = {"owner": settings.gh_repo_owner, "number": 1}
-    response = client.post("", json={"query": query, "variables": variables})
+    response = client.post(GITHUB_GRAPHQL_URL, json={"query": query, "variables": variables})
     response.raise_for_status()
     payload: dict[str, Any] = response.json()
     if payload.get("errors"):

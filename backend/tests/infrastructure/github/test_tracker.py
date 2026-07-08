@@ -48,6 +48,8 @@ def mock_graphql_transport():
         url = str(request.url)
         body = request.read().decode("utf-8", errors="ignore")
         responses.append((url, body))
+        if "GetRepoId" in body or "repository(owner" in body:
+            return httpx.Response(200, json={"data": {"repository": {"id": "REPO_NODE_ID"}}})
         if "createIssue" in body:
             data = {
                 "data": {
