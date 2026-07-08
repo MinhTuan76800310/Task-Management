@@ -21,6 +21,7 @@ class Settings:
     enable_scheduler: bool = True
     zalo_default_user_id: str = ""
     gh_project_node_id: str = ""
+    tavily_api_key: str = ""
 
     @staticmethod
     def _require(name: str) -> str:
@@ -47,4 +48,5 @@ class Settings:
             enable_scheduler=os.environ.get("ENABLE_SCHEDULER", "true").lower() in ("1", "true", "yes"),
             gh_project_node_id=os.environ.get("GH_PROJECT_NODE_ID", ""),
             zalo_default_user_id=os.environ.get("ZALO_DEFAULT_USER_ID", ""),
+            tavily_api_key=os.environ.get("TAVILY_API_KEY", ""),
         )

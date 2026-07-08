@@ -12,6 +12,7 @@ from app.infrastructure.db.repository import LocalTaskRepository
 from app.infrastructure.github.tracker import GitHubTaskTracker
 from app.infrastructure.graphrag.null_store import NullExperienceStore
 from app.infrastructure.llm.openai_compatible import OpenAICompatibleLanguageModel
+from app.infrastructure.websearch.null_websearch import NullWebSearch
 from app.infrastructure.websearch.tavily import TavilyWebSearch
 from app.infrastructure.zalo.notifier import ZaloNotifier
 from app.settings import Settings
@@ -25,7 +26,7 @@ class Container:
     notifier: ZaloNotifier
     llm: OpenAICompatibleLanguageModel
     experience_store: NullExperienceStore
-    web_search: TavilyWebSearch
+    web_search: TavilyWebSearch | NullWebSearch
     estimate_service: EstimateService
     agent_service: AgentService
     task_service: TaskService
@@ -40,7 +41,10 @@ def build_container(settings: Settings, *, project_node_id: str = "") -> Contain
     notifier = ZaloNotifier(settings, default_user_id=settings.zalo_default_user_id)
     llm = OpenAICompatibleLanguageModel(settings)
     experience_store = NullExperienceStore()
-    web_search = TavilyWebSearch(api_key="dummy")
+    if settings.tavily_api_key:
+        web_search: TavilyWebSearch | NullWebSearch = TavilyWebSearch(api_key=settings.tavily_api_key)
+    else:
+        web_search = NullWebSearch()
     estimate_service = EstimateService(llm=llm, experience_store=experience_store, web_search=web_search)
     agent_service = AgentService(
         llm=llm, estimate_service=estimate_service, repository=repository, tracker=tracker, notifier=notifier,
